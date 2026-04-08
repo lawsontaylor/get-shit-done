@@ -20,6 +20,7 @@ command -v claude >/dev/null 2>&1 && echo "claude:available" || echo "claude:mis
 command -v codex >/dev/null 2>&1 && echo "codex:available" || echo "codex:missing"
 command -v coderabbit >/dev/null 2>&1 && echo "coderabbit:available" || echo "coderabbit:missing"
 command -v opencode >/dev/null 2>&1 && echo "opencode:available" || echo "opencode:missing"
+command -v cursor >/dev/null 2>&1 && echo "cursor:available" || echo "cursor:missing"
 ```
 
 Parse flags from `$ARGUMENTS`:
@@ -28,6 +29,7 @@ Parse flags from `$ARGUMENTS`:
 - `--codex` → include Codex
 - `--coderabbit` → include CodeRabbit
 - `--opencode` → include OpenCode
+- `--cursor` → include Cursor
 - `--all` → include all available
 - No flags → include all available
 
@@ -38,6 +40,7 @@ No external AI CLIs found. Install at least one:
 - codex: https://github.com/openai/codex
 - claude: https://github.com/anthropics/claude-code
 - opencode: https://opencode.ai (leverages GitHub Copilot subscription models)
+- cursor: https://www.cursor.com/downloads
 
 Then run /gsd-review again.
 ```
@@ -53,6 +56,9 @@ if [ "$ANTIGRAVITY_AGENT" = "1" ]; then
 elif [ -n "$CLAUDE_CODE_ENTRYPOINT" ]; then
   # Running inside Claude Code CLI — skip claude for independence
   SELF_CLI="claude"
+elif [ -n "$CURSOR_SESSION_ID" ]; then
+  # Running inside Cursor — skip cursor for independence
+  SELF_CLI="cursor"
 else
   # Other environments (Gemini CLI, Codex CLI, etc.)
   # Fall back to AI self-identification to decide which CLI to skip
@@ -63,6 +69,7 @@ fi
 Rules:
 - If `SELF_CLI="none"` → invoke ALL available CLIs (no skip)
 - If `SELF_CLI="claude"` → skip claude, use gemini/codex
+- If `SELF_CLI="cursor"` → skip cursor, use gemini/claude/codex
 - If `SELF_CLI="auto"` → the executing AI identifies itself and skips its own CLI
 - At least one DIFFERENT CLI must be available for the review to proceed.
 </step>
@@ -172,6 +179,11 @@ if [ ! -s /tmp/gsd-review-opencode-{phase}.md ]; then
 fi
 ```
 
+**Cursor:**
+```bash
+cat /tmp/gsd-review-prompt-{phase}.md | cursor agent -p --mode ask --trust 2>/dev/null > /tmp/gsd-review-cursor-{phase}.md
+```
+
 If a CLI fails, log the error and continue with remaining CLIs.
 
 Display progress:
@@ -191,7 +203,7 @@ Combine all review responses into `{phase_dir}/{padded_phase}-REVIEWS.md`:
 ```markdown
 ---
 phase: {N}
-reviewers: [gemini, claude, codex, coderabbit, opencode]
+reviewers: [gemini, claude, codex, coderabbit, opencode, cursor]
 reviewed_at: {ISO timestamp}
 plans_reviewed: [{list of PLAN.md files}]
 ---
@@ -225,6 +237,12 @@ plans_reviewed: [{list of PLAN.md files}]
 ## OpenCode Review
 
 {opencode review content}
+
+---
+
+## Cursor Review
+
+{cursor review content}
 
 ---
 
